@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { AiUnavailableError, explainWithAI, log } from './ai';
 import { GENERAL, matchError } from './knowledge';
+import { PLAIN, personalityFor } from './personality';
 import { PanelState, referenceLines, renderHtml } from './render';
 import { ErrorContext, Explanation, RelatedLine } from './types';
 
@@ -29,7 +30,12 @@ export class Coach implements vscode.Disposable {
     if (!known) {
       void rememberUnmatched(this.context.globalState, ctx.message);
     }
-    const cacheKey = `${ctx.message}\n${ctx.codeSnippet ?? ''}`;
+    const personality = config.get<string>('personality', PLAIN);
+    const p = personalityFor(personality);
+    /** Shown on the badge of AI explanations, like "🏄 Surfer dude". */
+    const voice = p ? `${p.emoji} ${p.label}` : undefined;
+    // The voice is part of the key, so switching personality asks the AI again.
+    const cacheKey = `${personality}\n${ctx.message}\n${ctx.codeSnippet ?? ''}`;
     const previous = opts.differentMetaphor ? this.state?.explanation : undefined;
 
     // 1. Show something useful immediately.
@@ -39,6 +45,7 @@ export class Coach implements vscode.Disposable {
       explanation: previous ?? cached ?? known?.explanation ?? (useAI ? undefined : GENERAL),
       loading: useAI && !cached,
       canRetry: useAI,
+      voice,
       notice: useAI ? undefined : 'AI explanations are turned off, so this is the built-in guide. You can turn them on in Settings → Errorwise.',
     });
     if (!useAI || cached) {
@@ -52,6 +59,7 @@ export class Coach implements vscode.Disposable {
         {
           experienceLevel: config.get<string>('experienceLevel', 'brand new'),
           metaphorTheme: config.get<string>('metaphorTheme', 'anything relatable'),
+          personality,
           teacherHint: opts.differentMetaphor ? undefined : known?.explanation.metaphor,
           avoidMetaphor: previous?.metaphor,
         },
@@ -62,7 +70,7 @@ export class Coach implements vscode.Disposable {
         return;
       }
       this.cache.set(cacheKey, explanation);
-      this.show({ ctx, explanation, loading: false, canRetry: true });
+      this.show({ ctx, explanation, loading: false, canRetry: true, voice });
     } catch (err) {
       if (request.token.isCancellationRequested) {
         return;

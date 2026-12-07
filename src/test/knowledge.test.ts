@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { matchError, matchKnown } from '../knowledge';
 import { isOutOfQuota, orderModels } from '../models';
+import { PERSONALITIES, PLAIN, personalityFor } from '../personality';
 import { buildPrompt, cleanWording, findBannedWords, parseExplanation } from '../prompt';
 import { findEarlierError } from '../cascade';
 import { referenceLines, renderHtml } from '../render';
@@ -436,6 +437,66 @@ const prompt = buildPrompt(
 for (const piece of ['print(totl)', 'video games', 'labeled boxes', 'jars on a shelf', 'started learning to code last week', 'Never write the corrected word']) {
   assert.ok(prompt.includes(piece), `Prompt missing: ${piece}`);
 }
+passed++;
+
+// Personalities: every voice in the setting has a personality, and the prompt and badge use it.
+const settingValues: string[] = require('../../package.json').contributes.configuration.properties['errorwise.personality'].enum;
+assert.deepEqual(
+  settingValues.filter((v) => v !== PLAIN).sort(),
+  Object.keys(PERSONALITIES).sort(),
+  'The personality setting and personality.ts list the same voices'
+);
+assert.equal(personalityFor(PLAIN), undefined);
+assert.equal(personalityFor('no such voice'), undefined);
+for (const [name, p] of Object.entries(PERSONALITIES)) {
+  const all = `${p.voice} ${p.sample} ${p.metaphorSample}`;
+  assert.ok(!/\b(simply|just|obviously|easy|trivial)\b/i.test(all), `Banned word in personality: ${name}`);
+  assert.ok(!/\*/.test(all), `No asterisk stage directions in personality: ${name}`);
+  // Each example metaphor is for the same error, and ends by linking back to the code.
+  assert.ok(/`boxes`\.?!?$/.test(p.metaphorSample), `Example metaphor should end on \`boxes\`: ${name}`);
+}
+const surferPrompt = buildPrompt(
+  { message: 'x' },
+  { experienceLevel: 'brand new', metaphorTheme: 'sports', personality: 'surfer dude', teacherHint: 'labeled boxes' }
+);
+for (const piece of [
+  'you speak as a laid-back surfer',
+  'from the first word to the last',
+  'THE VOICE (Surfer dude)',
+  'Whoa, dude',
+  'every step, the fix explanation and the remember line',
+  'never what it teaches',
+  'never about the learner',
+  'No stage directions',
+  'the beach, surfing',
+  'lonely ripple',
+  "Retell it in the character's world",
+  'written in character as surfer dude',
+]) {
+  assert.ok(surferPrompt.includes(piece), `Surfer prompt missing: ${piece}`);
+}
+assert.ok(!surferPrompt.includes('sports, teams, and games'), 'With a personality, metaphors come from its world, not the metaphor theme');
+assert.ok(!surferPrompt.includes('Warm, calm'), '"Calm" would fight voices like the dog and the coach');
+for (const personality of [undefined, PLAIN]) {
+  const plainPrompt = buildPrompt({ message: 'x' }, { experienceLevel: 'brand new', metaphorTheme: 'sports', personality });
+  for (const piece of ['THE VOICE', 'in character', 'speak as']) {
+    assert.ok(!plainPrompt.includes(piece), `The plain voice adds nothing to the prompt: ${piece}`);
+  }
+  assert.ok(plainPrompt.includes('sports, teams, and games'), 'The plain voice still uses the metaphor theme');
+}
+assert.equal(cleanWording('*yawns* Line 10 has **one** number, not `a*b`.'), 'yawns Line 10 has one number, not `a*b`.', 'Stars are dropped, code is kept');
+assert.equal(cleanWording('Here 2 * 3 * 4 is 24.'), 'Here 2 * 3 * 4 is 24.', 'Math stars with spaces around them stay');
+for (const name of ['valley girl', 'pirate', 'bard']) {
+  const prompt = buildPrompt({ message: 'x' }, { experienceLevel: 'brand new', metaphorTheme: 'sports', personality: name });
+  assert.ok(!/\bdude\b/.test(prompt), `Surfer slang leaks into the ${name} prompt`);
+}
+const voicePanel = (source: 'ai' | 'built-in') =>
+  renderHtml(
+    { ctx: { message: 'x' }, explanation: { ...missingQuantity.explanation, source }, loading: false, canRetry: true, voice: '🏄 Surfer dude' },
+    { nonce: 'n', cspSource: 'c' }
+  );
+assert.ok(voicePanel('ai').includes('🏄 Surfer dude'), 'AI explanations show the voice on the badge');
+assert.ok(!voicePanel('built-in').includes('Surfer dude'), 'Built-in guides are plain, so no voice badge');
 passed++;
 
 console.log(`✔ ${passed} checks passed (${cases.length} error messages matched)`);

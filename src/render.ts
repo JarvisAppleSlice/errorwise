@@ -13,6 +13,8 @@ export interface PanelState {
   notice?: string;
   /** Whether "Try a different metaphor" can work (needs AI). */
   canRetry: boolean;
+  /** The personality the AI writes in, like "🏄 Surfer dude". Left out for the plain voice. */
+  voice?: string;
 }
 
 export function renderHtml(state: PanelState, opts: { nonce: string; cspSource: string }): string {
@@ -53,7 +55,7 @@ export function renderHtml(state: PanelState, opts: { nonce: string; cspSource: 
 function renderExplanation(ex: Explanation, state: PanelState): string {
   const badge =
     ex.source === 'ai'
-      ? '<span class="badge ai">Tailored to your code</span>'
+      ? `<span class="badge ai">Tailored to your code</span>${state.voice ? ` <span class="badge">${esc(state.voice)}</span>` : ''}`
       : ex.source === 'built-in'
         ? '<span class="badge">Quick guide</span>'
         : '<span class="badge">General tips</span>';

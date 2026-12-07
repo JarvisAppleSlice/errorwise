@@ -65,6 +65,7 @@ Errors that had no built-in guide are remembered on your computer only (the last
 | `errorwise.anthropicModel` | The Claude model used with your API key (default: `claude-opus-5-5`) |
 | `errorwise.experienceLevel` | `brand new` or `a few months` |
 | `errorwise.metaphorTheme` | Where metaphors come from: cooking, sports, video games, school, building, cars, or anything relatable |
+| `errorwise.personality` | A fun voice for AI explanations: plain (default), 🏄 surfer dude, 💅 valley girl, 🏴‍☠️ pirate or 🎭 bard. It changes how they sound, never what they teach |
 | `errorwise.showHoverLink` | Show the "Explain simply" link on hover |
 
 ## Commands

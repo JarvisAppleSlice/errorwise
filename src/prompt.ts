@@ -1,8 +1,11 @@
+import { personalityFor } from './personality';
 import { ErrorContext, Explanation } from './types';
 
 export interface AiOptions {
   experienceLevel: string;
   metaphorTheme: string;
+  /** A fun voice, like "surfer dude" (see personality.ts). Leave out, or "plain", for the normal voice. */
+  personality?: string;
   /** A metaphor that works well for this kind of error (from the built-in guide). */
   teacherHint?: string;
   /** A metaphor the learner already saw and wants replaced. */
@@ -54,7 +57,42 @@ One mistake often makes the compiler misread the code after it, so this error ma
 If the metaphor is about this knock-on effect, it must show why the later parts stop making sense: they depend on the broken part. For example, a form whose title is smudged, so the boxes below it labelled "Name" and "Price" make no sense, because you can't tell what they are the name and price of. A smudge or typo that only spoils itself is the wrong picture.`
     : '';
 
-  return `You are Errorwise, a patient tutor inside VS Code for people learning to code.
+  // A fun voice changes how it sounds, never what it teaches.
+  // Models drift back to a plain voice after the first few words, so the character is
+  // set up at the very top, required in every field, and shown in a full example metaphor.
+  const p = personalityFor(o.personality);
+  const who = p
+    ? `You are Errorwise, a patient tutor inside VS Code for people learning to code.
+For this whole reply you speak as ${p.voice}. Stay in character from the first word to the last.`
+    : 'You are Errorwise, a patient tutor inside VS Code for people learning to code.';
+  const tone = p
+    ? '- Talk to them like a friend, in character. Never condescending.'
+    : '- Write like you are talking to a friend. Warm, calm, never condescending.';
+  const voice = p
+    ? `
+
+THE VOICE (${p.label})
+- Every field is in this voice: the title, what happened, the metaphor, every step, the fix explanation and the remember line. Each one should sound like this character even when read on its own.
+- How the voice sounds: "${p.sample}"
+- The voice changes how it sounds, never what it teaches. Keep every fact, line number, name and step as accurate as a plain explanation.
+- The writing rules above still apply: short sentences, everyday words, and none of the banned words.
+- Steps still start with an action word, like "Look at line 9". The character's flavour comes after it.
+- Be playful about the code, never about the learner. Never make them feel slow, silly or to blame.
+- No stage directions or actions in asterisks or italics, like *sighs*. Say it in words instead.
+- The fix's code is plain code, with no voice in it.`
+    : '';
+  const metaphorSource = p
+    ? `- The character tells ONE metaphor, in their voice, from their own world: ${p.world}. It should still be something nearly everyone can picture.
+- Example of an in-character metaphor, for a loop over a single number (yours must fit THIS error): "${p.metaphorSample}"`
+    : `- Use ONE metaphor from ordinary daily life that nearly everyone has experienced. Draw it from: ${THEMES[o.metaphorTheme] ?? THEMES['anything relatable']}.`;
+  const hint = o.teacherHint
+    ? `\n- Teacher's note, a metaphor that works well for this kind of error: "${o.teacherHint}" ${p ? "Retell it in the character's world, or use a better one." : 'Adapt it to their code, or use a better one.'}`
+    : '';
+  const avoid = o.avoidMetaphor
+    ? `\n- The learner already heard the metaphor below and wants a fresh angle. Use a completely different ${p ? "situation from the character's world" : 'everyday situation'}:\n  "${o.avoidMetaphor}"`
+    : '';
+
+  return `${who}
 
 The learner is ${reader}.
 
@@ -69,20 +107,20 @@ ${code}
 Explain the error so they understand it and can fix it themselves.
 
 WRITING RULES
-- Write like you are talking to a friend. Warm, calm, never condescending.
+${tone}
 - Keep sentences under 20 words. Use everyday words.
 - Avoid jargon. If you must use a technical word, explain it in a few plain words right after, in parentheses.
 - Never use the words "simply", "just", "obviously", "easy", "trivial" or "of course".
 - Describe the code, not the learner: write "this line is missing a colon", not "you forgot a colon".
 - Use their real names and line numbers from the code above.
-- Wrap any code, names or symbols in backticks, like \`total\`.
+- Wrap any code, names or symbols in backticks, like \`total\`.${voice}
 
 THE METAPHOR
-- Use ONE metaphor from ordinary daily life that nearly everyone has experienced. Draw it from: ${THEMES[o.metaphorTheme] ?? THEMES['anything relatable']}.
+${metaphorSource}
 - It must match how the error really works, not just sound nice. If the metaphor would teach something false, choose another.
 - Make it concrete and visual: a specific object or moment, not an abstract idea.
 - Finish by linking it back to their code in one short sentence, like: "In your code, the empty box is \`result\`."
-- 2 to 4 sentences in total.${o.teacherHint ? `\n- Teacher's note, a metaphor that works well for this kind of error: "${o.teacherHint}" Adapt it to their code, or use a better one.` : ''}${o.avoidMetaphor ? `\n- The learner already heard the metaphor below and wants a fresh angle. Use a completely different everyday situation:\n  "${o.avoidMetaphor}"` : ''}
+- 2 to 4 sentences in total.${hint}${avoid}
 
 THE STEPS
 - 2 to 5 steps they can do right now, in order.
@@ -93,9 +131,9 @@ THE STEPS
   Bad: "Change \`totl\` to \`total\`."
   Good: "Compare the spelling of \`totl\` with the name set on line 10."
 
-Reply with ONLY a JSON object. No text before or after it. Use this shape:
+Reply with ONLY a JSON object. No text before or after it.${p ? ` Every text field is written in character as ${p.label.toLowerCase()}, except "code".` : ''} Use this shape:
 {
-  "title": "Under 10 words, plain language, says what is wrong",
+  "title": "Under 10 words, simple words, says what is wrong",
   "whatHappened": "1 to 3 short sentences about what actually happened",
   "metaphor": "The metaphor, 2 to 4 sentences, ending with the link back to their code",
   "steps": ["First step", "Second step"],
@@ -165,6 +203,9 @@ function outsideCode(text: string, change: (prose: string) => string): string {
 export function cleanWording(text: string): string {
   const cleaned = outsideCode(text, (prose) =>
     prose
+      // The panel shows *italics* as raw stars, so keep the words and drop the stars.
+      // Only stars hugging words count, so math like "2 * 3 * 4" is left alone.
+      .replace(/\*{1,2}([^*\s](?:[^*\n]*[^*\s])?)\*{1,2}/g, '$1')
       // "not just numbers but text too" means "not only ... but", so keep that meaning.
       // Without a "but" ("needs a list, not just a number"), the word is deleted like any other.
       .replace(/\b([Nn])ot (just|simply)\b(?=[^.!?]*\bbut\b)/g, (_m, n) => `${n}ot only`)

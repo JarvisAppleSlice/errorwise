@@ -2,7 +2,7 @@
   "name": "errorwise",
   "displayName": "Errorwise: Errors in Plain English",
   "description": "Turns confusing error messages into plain-language steps with everyday metaphors. Built for people learning to code.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "jarvisappleslice",
   "license": "MIT",
   "repository": {
@@ -168,6 +168,25 @@
           ],
           "default": "anything relatable",
           "description": "Where AI metaphors should come from. Pick something you know well."
+        },
+        "errorwise.personality": {
+          "type": "string",
+          "enum": [
+            "plain",
+            "surfer dude",
+            "valley girl",
+            "pirate",
+            "bard"
+          ],
+          "enumDescriptions": [
+            "A friendly tutor, no character.",
+            "🏄 \"Whoa, dude, line 10 totally wiped out.\"",
+            "💅 \"Okay, so line 10 is, like, totally trying to loop through a list.\"",
+            "🏴‍☠️ \"Arr, line 10 be tryin' to count every coin, matey!\"",
+            "🎭 \"Alas! Line 10 doth seek a list. Fear not, good coder, for thou shalt mend it.\""
+          ],
+          "default": "plain",
+          "markdownDescription": "A fun voice for AI explanations. It changes how they sound, never what they teach. With a personality picked, metaphors come from the character's world (a pirate's come from treasure chests) instead of the Metaphor Theme. Built-in guides always use the plain voice."
         },
         "errorwise.showHoverLink": {
           "type": "boolean",

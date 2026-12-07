@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Personalities: pick a fun voice for AI explanations in Settings → Errorwise → Personality. Choose from surfer dude, valley girl, pirate or bard. The voice changes how explanations sound, never what they teach, and the panel shows which voice is on.
+
 ## 0.2.0 (first Marketplace release)
 
 - The extension is now packed into one small file (116 KB instead of about 730 files), so it installs and starts faster.
